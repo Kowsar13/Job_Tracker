@@ -1,0 +1,47 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#eef1f8;--c:#fff;--t:#22223b;--a:#5b4bd5}.dark{--bg:#181826;--c:#26263a;--t:#eee}
+body{margin:0;background:var(--bg);color:var(--t);font:15px sans-serif;padding:12px 12px 80px}
+h2{font:bold 20px monospace;margin:4px 0 12px}.k,form{background:var(--c);border:2px solid var(--t);box-shadow:3px 3px 0 var(--t);padding:10px;margin:0 0 12px}
+input,select,textarea,button{font:inherit;padding:9px;margin:3px 0;box-sizing:border-box;border:2px solid #889;background:var(--c);color:var(--t);max-width:100%}
+form input,form select,textarea{width:100%}button{background:var(--a);color:#fff;border-color:var(--t)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--c);border-top:2px solid var(--t)}
+nav button{flex:1;background:none;border:0;color:var(--t);font-size:11px;padding:8px 0}nav .on{background:var(--a);color:#fff}
+b.s{font-size:12px;color:#fff;padding:2px 6px;margin-right:4px;background:#2563eb}
+b.Paid,b.Selected{background:#15803d}b.Unpaid,b.Rejected{background:#c62828}b.Draft,b.Exam,b.Pending{background:#c2620a}b.Interview{background:#7c3aed}
+.w{overflow-x:auto}td,th{border:1px solid #889;padding:7px;white-space:nowrap}table{border-collapse:collapse;background:var(--c)}
+</style><div id=m></div><nav id=n></nav>
+<script>
+let D={p:null,a:[]};try{D=JSON.parse(localStorage.d)||D}catch(e){}
+let tab='Home',q='',f='',so='new';
+const $=i=>document.getElementById(i),E=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const TABS={Home:'🏠',Govt:'🏛️',Private:'💼',Other:'🎓',Register:'📋',Profile:'👾'};
+const S=['Applied','Interview','Selected','Rejected'],G=['Draft','Applied','Exam Scheduled','Interview','Selected','Rejected'];
+const F={Govt:[['org','Organization'],['pos','Post / position'],['circ','Circular title'],['uid','User ID'],['pw','Password','password'],['url','Application URL','url'],['date','Applied on','date'],['pay','Payment',['Unpaid','Paid']],['due','Payment deadline','date'],['st','Status',G],['admit','Admit card',['Not released','Available','Downloaded']],['exam','Exam / interview date','date'],['note','Notes']],
+Private:[['org','Company'],['pos','Position'],['date','Applied on','date'],['st','Status',S],['url','Application URL','url'],['exam','Interview date','date'],['note','Notes']],
+Other:[['pos','Title'],['org','Organization'],['date','Date','date'],['st','Status',['Pending',...S]],['url','Link','url'],['note','Notes']]};
+function save(){localStorage.d=JSON.stringify(D);sync()}
+function sync(){let r=[],H=36e5,add=(t,x)=>{let d=new Date(t);if(D.p&&D.p.quiet){if(d.getHours()>=22)d.setHours(32,0);else if(d.getHours()<8)d.setHours(8,0)}if(d>Date.now())r.push({t:+d,x})};
+D.a.forEach(a=>{let n=a.pos+' at '+a.org,at=s=>+new Date(s+'T09:00');if(a.cat=='Govt'&&a.pay=='Unpaid'){add(a.made+23*H,'Payment pending: '+n);if(a.due){add(at(a.due)-24*H,'Pay by tomorrow: '+n);add(at(a.due),'Payment due today: '+n)}}if(a.exam&&a.st!='Rejected'){add(at(a.exam)-24*H,'Tomorrow: '+n);add(at(a.exam),'Today: '+n+'. You’ve got this!')}});
+if(window.App&&(!D.p||D.p.notify!==false))App.schedule(JSON.stringify(r));else if(window.App)App.schedule('[]')}
+const card=a=>`<div class=k onclick="edit('${a.cat}',${a.id})"><strong>${E(a.pos)}</strong><br>${E(a.org)}<br><small>${E(a.date)}</small><br><b class="s ${a.st.split(' ')[0]}">${a.st}</b>${a.pay?`<b class="s ${a.pay}">${a.pay}</b>`:''}</div>`;
+function list(){let l=D.a.filter(a=>(tab=='Register'||a.cat==tab)&&(a.cat+a.org+a.pos+a.date+a.st+a.pay).toLowerCase().includes(q.toLowerCase())&&(!f||a.st==f||a.pay==f));
+l.sort((a,b)=>so=='org'?a.org.localeCompare(b.org):so=='old'?a.date.localeCompare(b.date):b.date.localeCompare(a.date));
+$('l').innerHTML=!l.length?'<div class=k>Nothing here yet. The pixel hamster is waiting. 🐹</div>':tab!='Register'?l.map(card).join(''):'<div class=w><table><tr>'+['Category','Organization','Position','Date','Payment','Status'].map(x=>`<th>${x}`).join('')+l.map(a=>`<tr onclick="edit('${a.cat}',${a.id})">`+[a.cat,a.org,a.pos,a.date,a.pay||'-',a.st].map(x=>`<td>${E(x)}`).join('')).join('')+'</table></div>'}
+const opt=(o,v)=>o.map(x=>`<option ${x==v?'selected':''}>${x}`).join('');
+function go(t){tab=t;q=f='';draw()}
+function draw(){document.body.className=D.p&&D.p.dark?'dark':'';if(!D.p)return profile();
+$('n').innerHTML=Object.keys(TABS).map(t=>`<button class="${t==tab?'on':''}" onclick="go('${t}')">${TABS[t]}<br>${t}</button>`).join('');
+if(tab=='Profile')return profile();
+if(tab=='Home'){let a=D.a,c=x=>a.filter(x).length,paid=c(x=>x.pay=='Paid'),score=a.length*10+paid*5+c(x=>x.edited)*3,today=new Date().toLocaleDateString('en-CA'),up=a.filter(x=>(x.exam>=today)||(x.pay=='Unpaid'&&x.due)),B=[['🌱 First step',a.length],['🔟 Ten tries',a.length>=10],['💰 Paid up',paid],['🎤 Interviewee',c(x=>x.st=='Interview')],['🏆 Selected',c(x=>x.st=='Selected')]].filter(x=>x[1]);
+$('m').innerHTML=`<h2>${D.p.av} Hi, ${E(D.p.name)}!</h2><div class=k>${['One good application beats ten rushed ones.','Future you says thanks.','Hydrate, then apply.'][new Date().getDate()%3]}</div><div class=k>Total ${a.length}: Govt ${c(x=>x.cat=='Govt')}, Private ${c(x=>x.cat=='Private')}, Other ${c(x=>x.cat=='Other')}<br>Pending payments: ${c(x=>x.pay=='Unpaid')}<br>${[...G,'Pending'].filter(s=>c(x=>x.st==s)).map(s=>`<b class="s ${s.split(' ')[0]}">${s} ${c(x=>x.st==s)}</b>`).join('')}</div><div class=k>⭐ Score ${score}<br>${B.map(x=>x[0]).join('<br>')}</div><button onclick="edit('Govt')">+ Govt</button> <button onclick="edit('Private')">+ Private</button> <button onclick="edit('Other')">+ Other</button><h2>Coming up</h2>${up.map(x=>card(x)+`<p>${x.exam?'Exam/interview '+x.exam:''} ${x.pay=='Unpaid'&&x.due?'Pay by '+x.due:''}</p>`).join('')||'<p>All clear. 😌</p>'}<h2>Recent</h2>${[...a].reverse().slice(0,3).map(card).join('')}`;return}
+$('m').innerHTML=`<h2>${TABS[tab]} ${tab}</h2>${tab!='Register'?`<button onclick="edit('${tab}')">+ Add</button><br>`:''}<input placeholder="Search, date or category" oninput="q=this.value;list()"><select onchange="f=this.value;list()"><option value="">All statuses${opt([...G,'Pending','Paid','Unpaid'])}</select><select onchange="so=this.value;list()"><option value=new>Newest<option value=old>Oldest<option value=org>A–Z</select><div id=l></div>`;so='new';list()}
+function edit(cat,id){let a=D.a.find(x=>x.id==id)||{};scrollTo(0,0);
+$('m').innerHTML=`<h2>${id?'Edit':'New'} ${cat}</h2><form id=F>${F[cat].map(([k,l,t])=>`<label>${l}${Array.isArray(t)?`<select name=${k}>${opt(t,a[k])}</select>`:`<input name=${k} type=${t||'text'} value="${E(a[k])}" ${k=='org'||k=='pos'?'required':''}>`}</label>`).join('')}${cat=='Govt'?'<button type=button onclick="let p=this.form.pw;p.type=p.type==\'text\'?\'password\':\'text\'">Show / hide password</button><br>':''}<button>Save</button> <button type=button onclick=draw()>Cancel</button> ${id?'<button type=button id=x>Delete</button>':''}</form>`;
+const F_=$('F');F_.onsubmit=e=>{e.preventDefault();let v=Object.fromEntries(new FormData(F_));if(id)Object.assign(a,v,{edited:1});else D.a.push({...v,cat,id:Date.now(),made:Date.now()});save();draw()};
+if(id)$('x').onclick=()=>{if(confirm('Delete this application?')){D.a=D.a.filter(x=>x.id!=id);save();draw()}}}
+function profile(){let p=D.p||{};$('m').innerHTML=`<h2>${p.name?'Profile & settings':'Welcome! Set up your profile'}</h2><form id=P><input name=name placeholder="Your name" required value="${E(p.name)}"><input name=job placeholder="Career interests" value="${E(p.job)}"><label>Avatar<select name=av>${opt(['👾','🐱','🦊','🤖','🐼'],p.av)}</select></label>${[['dark','Dark theme',p.dark],['notify','Reminders',p.notify!==false],['quiet','Quiet hours 10pm–8am',p.quiet!==false]].map(([k,l,v])=>`<label>${l}<select name=${k}><option value="1" ${v?'selected':''}>On<option value="" ${v?'':'selected'}>Off</select></label>`).join('')}<button>Save</button></form>${p.name?'<div class=k>Backup: tap Export, then copy the text somewhere safe. It includes passwords. To restore, paste it and tap Import.<textarea id=B rows=5></textarea><button onclick="B.value=JSON.stringify(D);B.select();document.execCommand(\'copy\')">Export</button> <button onclick=imp()>Import</button></div>':''}`;
+$('P').onsubmit=e=>{e.preventDefault();let v=Object.fromEntries(new FormData(e.target));v.dark=!!v.dark;v.notify=!!v.notify;v.quiet=!!v.quiet;D.p=v;save();tab='Home';draw()}}
+function imp(){try{let d=JSON.parse($('B').value);if(!Array.isArray(d.a)||!d.p)throw 0;if(confirm('Replace all current data?')){D=d;save();draw()}}catch(e){alert('That is not a valid backup.')}}
+draw();sync();
+</script>
